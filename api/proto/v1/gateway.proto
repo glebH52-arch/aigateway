@@ -1,0 +1,108 @@
+syntax = "proto3";
+
+import "google/protobuf/duration.proto";
+
+package ai.v1;
+
+option go_package = "aigateway/api/gen/ai/v1;aiv1";
+
+enum GenerationStatus {
+    GENERATION_STATUS_UNSPECIFIED = 0;
+    GENERATION_STATUS_SUCCEEDED = 1;
+    GENERATION_STATUS_INVALID_STRUCTURED_OUTPUT = 2;
+}
+
+message ValidationError{
+    string instance_path = 1;
+    string message = 2;
+}
+message Message {
+  string role = 1;
+  string content = 2;
+}
+
+message GenerationParams{
+    optional double temperature = 1;
+    optional double top_p = 2;
+}
+
+message CostLimit {
+    string amount = 1;
+    string currency = 2;
+}
+
+message GenerationLimits {
+    optional uint64 max_output_tokens = 1;
+    optional uint64 max_total_tokens = 2;
+    CostLimit max_cost = 3;
+}
+
+message GenerateRequest {
+    string provider = 1;
+    string model = 2;
+    repeated Message messages = 3;
+    GenerationParams generation_params = 4;
+    optional string json_schema = 5;
+    GenerationLimits limits = 6;
+}
+
+message TokenUsage{
+    optional uint64 input_tokens = 1;
+    optional uint64 output_tokens = 2;
+}
+
+message RequestCost {
+    string amount = 1;
+    string currency = 2;
+}
+
+message Citation {
+    optional string url = 1;
+    optional string title = 2;
+    optional string quote = 3;
+}
+
+message GenerateResponse {
+    string raw_text = 1;
+    optional string structured_json = 2;
+    TokenUsage usage = 3;
+    RequestCost cost = 4;
+    repeated Citation citations = 5;
+    google.protobuf.Duration duration = 6;
+    GenerationStatus status = 7;
+    repeated ValidationError validation_errors = 8;
+}
+
+message ListModelRequest{
+
+}
+
+message ListModelResponse {
+    repeated ModelInfo models = 1;
+}
+
+message ModelCapabilities {
+    optional bool text_generation = 1;
+    optional bool json_schema = 2;
+}
+
+message ModelPricing {
+    optional string input_per_million_tokens = 1;
+    optional string output_per_million_tokens = 2;
+    string currency = 3;
+}
+
+message ModelInfo {
+    string provider = 1;
+    string model_id = 2;
+    string display_name = 3;
+    optional uint64 context_window_tokens = 4;
+    optional uint64 max_output_tokens = 5;
+    ModelCapabilities capabilities = 6;
+    ModelPricing pricing  = 7;
+}
+
+service AIGatewayService {
+    rpc Generate (GenerateRequest) returns (GenerateResponse);
+    rpc ListModels (ListModelRequest) returns (ListModelResponse);
+}
