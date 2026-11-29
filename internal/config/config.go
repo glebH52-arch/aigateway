@@ -33,8 +33,8 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("GRPC_ADDRESS must contain an IP address and a port from 1 to 65535")
 	}
 	ip := address.Addr().Unmap()
-	if !ip.IsLoopback() && !ip.IsPrivate() {
-		return Config{}, fmt.Errorf("GRPC_ADDRESS must use a loopback or private IP address")
+	if !ip.IsLoopback() && !ip.IsPrivate() && !ip.IsUnspecified() {
+		return Config{}, fmt.Errorf("GRPC_ADDRESS must use a loopback, private or unspecified IP address")
 	}
 
 	cfg.RequestTimeout, err = durationFromEnv("REQUEST_TIMEOUT", 60*time.Second)
