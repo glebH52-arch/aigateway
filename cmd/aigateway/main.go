@@ -17,7 +17,6 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
@@ -61,7 +60,9 @@ func run() error {
 		return err
 	}
 
-	grpcServer := grpc.NewServer()
+	gateway.SetRetry(provider.RetryConfig{Attempts: cfg.RetryAttempts, BaseDelay: cfg.RetryBaseDelay, MaxDelay: cfg.RetryMaxDelay})
+	grpcServer := grpc.NewServer(grpc.UnaryInterceptor(grpcserver.Timeout(cfg.RequestTimeout)))
+	defer grpcServer.Stop()
 	handler := grpcserver.New(gateway)
 
 	aiv1.RegisterAIGatewayServiceServer(grpcServer, handler)
@@ -95,23 +96,10 @@ func run() error {
 		log.Print("shutting down gRPC server")
 	}
 	healthServer.Shutdown()
-	done := make(chan struct{})
-
-	go func() {
-		grpcServer.GracefulStop()
-		close(done)
-	}()
-
-	timer := time.NewTimer(cfg.ShutdownTimeout)
-	defer timer.Stop()
-
-	select {
-	case <-done:
+	if grpcserver.Shutdown(grpcServer, cfg.ShutdownTimeout) {
 		log.Print("gRPC server stopped gracefully")
-	case <-timer.C:
-		log.Print("shutdown timeout reached, forcing stop")
-		grpcServer.Stop()
-		<-done
+	} else {
+		log.Print("shutdown timeout reached, forced stop")
 	}
 
 	return nil

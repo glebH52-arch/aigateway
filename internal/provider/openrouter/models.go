@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"math/big"
 	"net/http"
 	"slices"
@@ -45,13 +46,24 @@ func (o *Provider) fetchModels(ctx context.Context) ([]model, error) {
 	}
 	defer response.Body.Close()
 
+	responseErr := &chatResponseError{HTTPStatus: response.StatusCode, RetryAfter: response.Header.Get("Retry-After")}
 	if response.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("fetch OpenRouter models: unexpected HTTP status %d", response.StatusCode)
+		return nil, responseErr
 	}
-
-	var result modelResponse
-	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
-		return nil, fmt.Errorf("decode OpenRouter models: %w", err)
+	var result *modelResponse
+	decoder := json.NewDecoder(response.Body)
+	if err := decoder.Decode(&result); err != nil {
+		responseErr.Cause = fmt.Errorf("decode OpenRouter models: %w", err)
+		return nil, responseErr
+	}
+	if result == nil || result.Data == nil {
+		responseErr.Cause = fmt.Errorf("models response must contain a data array")
+		return nil, responseErr
+	}
+	var extra json.RawMessage
+	if err := decoder.Decode(&extra); err != io.EOF {
+		responseErr.Cause = fmt.Errorf("invalid end of models response: %v", err)
+		return nil, responseErr
 	}
 
 	return result.Data, nil

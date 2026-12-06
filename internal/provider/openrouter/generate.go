@@ -46,10 +46,10 @@ func (o *Provider) Generate(ctx context.Context, source models.GenerateRequest) 
 		result, conversionErr = toGenerateResponse(decoded)
 	}
 	if readErr != nil || conversionErr != nil {
-		return result, errors.Join(readErr, conversionErr)
+		return result, provider.ClassifyResponse(o.Name(), errors.Join(readErr, conversionErr))
 	}
 	if err := checkFinishReason(decoded); err != nil {
-		return result, err
+		return result, provider.ClassifyResponse(o.Name(), err)
 	}
 	return result, nil
 }
@@ -59,6 +59,12 @@ func checkFinishReason(response *chatResponse) error {
 		return fmt.Errorf("expected exactly one OpenRouter completion")
 	}
 	choice := response.Choices[0]
+	if choice.Message != nil && choice.Message.Refusal != nil && *choice.Message.Refusal != "" {
+		return &provider.FinishReasonError{Reason: "refusal"}
+	}
+	if choice.Message != nil && len(choice.Message.ToolCalls) > 0 {
+		return &provider.FinishReasonError{Reason: "tool_calls"}
+	}
 	if choice.FinishReason == nil || *choice.FinishReason == "" {
 		return &provider.FinishReasonError{Reason: "missing"}
 	}
@@ -140,9 +146,9 @@ func (o *Provider) sendChatRequest(ctx context.Context, request *chatRequest) (*
 	httpRequest.Header.Set("Content-Type", "application/json")
 	httpRequest.Header.Set("Accept", "application/json")
 
-	response, err := o.client.Do(httpRequest)
+	response, err := provider.Send(o.client, httpRequest, o.Name())
 	if err != nil {
-		return nil, fmt.Errorf("send OpenRouter chat request: %w", err)
+		return nil, err
 	}
 
 	return response, nil

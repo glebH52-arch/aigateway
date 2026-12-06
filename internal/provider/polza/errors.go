@@ -23,3 +23,6 @@ func (e *responseError) Error() string {
 func (e *responseError) Unwrap() error {
 	return e.Cause
 }
+
+func (e *responseError) HTTPStatusCode() int     { return e.HTTPStatus }
+func (e *responseError) RetryAfterValue() string { return e.RetryAfter }

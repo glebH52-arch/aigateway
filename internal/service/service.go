@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"aigateway/internal/gatewayerr"
 	"aigateway/internal/generation"
@@ -14,6 +15,7 @@ import (
 
 type Service struct {
 	providers map[string]provider.Provider
+	retry     provider.RetryConfig
 }
 
 func New(adapters ...provider.Provider) (*Service, error) {
@@ -41,6 +43,8 @@ func New(adapters ...provider.Provider) (*Service, error) {
 	}, nil
 }
 
+func (s *Service) SetRetry(cfg provider.RetryConfig) { s.retry = cfg }
+
 func (s *Service) Generate(ctx context.Context, request models.GenerateRequest) (models.GenerateResponse, error) {
 	if err := ctx.Err(); err != nil {
 		return models.GenerateResponse{}, err
@@ -63,7 +67,11 @@ func (s *Service) Generate(ctx context.Context, request models.GenerateRequest) 
 		}
 	}
 
-	return generation.Run(ctx, adapter, request)
+	started := time.Now()
+	var result models.GenerateResponse
+	err := provider.Retry(ctx, s.retry, func() (err error) { result, err = generation.Run(ctx, adapter, request); return err })
+	result.Duration = time.Since(started)
+	return result, err
 }
 
 func (s *Service) ListModels(ctx context.Context) (models.ListModelResponse, error) {
@@ -88,7 +96,11 @@ func (s *Service) ListModels(ctx context.Context) (models.ListModelResponse, err
 
 		adapter := s.providers[name]
 
-		providerModels, err := adapter.ListModels(ctx)
+		var providerModels []models.ModelInfo
+		err := provider.Retry(ctx, s.retry, func() (err error) {
+			providerModels, err = adapter.ListModels(ctx)
+			return provider.ClassifyCatalog(name, err)
+		})
 		if err != nil {
 			return models.ListModelResponse{},
 				fmt.Errorf("list models from %q: %w", name, err)

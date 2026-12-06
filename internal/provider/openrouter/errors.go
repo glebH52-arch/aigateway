@@ -22,3 +22,11 @@ func (e *chatResponseError) Error() string {
 func (e *chatResponseError) Unwrap() error {
 	return e.Cause
 }
+
+func (e *chatResponseError) HTTPStatusCode() int {
+	if e.HTTPStatus == 200 && e.APIError != nil && e.APIError.Code >= 400 && e.APIError.Code <= 599 {
+		return e.APIError.Code
+	}
+	return e.HTTPStatus
+}
+func (e *chatResponseError) RetryAfterValue() string { return e.RetryAfter }

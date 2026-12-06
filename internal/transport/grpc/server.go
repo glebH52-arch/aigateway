@@ -4,6 +4,7 @@ import (
 	aiv1 "aigateway/api/gen/ai/v1"
 	"aigateway/internal/service"
 	"context"
+	"google.golang.org/grpc/status"
 	"log"
 )
 
@@ -41,7 +42,13 @@ func (s *Server) Generate(ctx context.Context, source *aiv1.GenerateRequest) (*a
 	}
 	result, err := s.gateway.Generate(ctx, *request)
 	if err != nil {
-		return nil, toGRPCError(err)
+		st := status.Convert(toGRPCError(err))
+		if result.Usage != nil || result.Cost != nil || result.RawText != "" {
+			if detailed, detailErr := st.WithDetails(toProtoGenerateResponse(result)); detailErr == nil {
+				st = detailed
+			}
+		}
+		return nil, st.Err()
 	}
 	return toProtoGenerateResponse(result), nil
 }
