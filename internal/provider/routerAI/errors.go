@@ -25,3 +25,6 @@ func (e *chatResponseError) Error() string {
 func (e *chatResponseError) Unwrap() error {
 	return e.Cause
 }
+
+func (e *chatResponseError) HTTPStatusCode() int     { return e.HTTPStatus }
+func (e *chatResponseError) RetryAfterValue() string { return e.RetryAfter }

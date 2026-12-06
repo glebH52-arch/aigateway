@@ -52,13 +52,13 @@ func (p *Provider) Generate(ctx context.Context, source models.GenerateRequest) 
 		result, conversionErr = toGenerateResponse(decoded)
 	}
 	if readErr != nil || conversionErr != nil {
-		return result, errors.Join(readErr, conversionErr)
+		return result, provider.ClassifyResponse(p.Name(), errors.Join(readErr, conversionErr))
 	}
 	if err := ctx.Err(); err != nil {
 		return result, err
 	}
 	if err := checkFinishReason(decoded); err != nil {
-		return result, err
+		return result, provider.ClassifyResponse(p.Name(), err)
 	}
 	return result, nil
 }
@@ -122,10 +122,11 @@ func (p *Provider) sendChatRequest(ctx context.Context, request *chatRequest) (*
 	httpRequest.Header.Set("Content-Type", "application/json")
 	httpRequest.Header.Set("Accept", "application/json")
 
-	response, err := p.client.Do(httpRequest)
+	response, err := provider.Send(p.client, httpRequest, p.Name())
 	if err != nil {
-		return nil, fmt.Errorf("send RouterAI chat request: %w", err)
+		return nil, err
 	}
+
 	return response, nil
 }
 

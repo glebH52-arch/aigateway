@@ -14,6 +14,9 @@ type Config struct {
 	GRPCAddress     string
 	RequestTimeout  time.Duration
 	ShutdownTimeout time.Duration
+	RetryAttempts   int
+	RetryBaseDelay  time.Duration
+	RetryMaxDelay   time.Duration
 	Providers       []ProviderConfig
 }
 
@@ -44,6 +47,26 @@ func Load() (Config, error) {
 	cfg.ShutdownTimeout, err = durationFromEnv("SHUTDOWN_TIMEOUT", 10*time.Second)
 	if err != nil {
 		return Config{}, err
+	}
+
+	cfg.RetryAttempts = 3
+	if raw := os.Getenv("RETRY_ATTEMPTS"); raw != "" {
+		value, err := strconv.Atoi(raw)
+		if err != nil || value < 1 || value > 3 {
+			return Config{}, fmt.Errorf("RETRY_ATTEMPTS must be from 1 to 3")
+		}
+		cfg.RetryAttempts = value
+	}
+	cfg.RetryBaseDelay, err = durationFromEnv("RETRY_BASE_DELAY", 200*time.Millisecond)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.RetryMaxDelay, err = durationFromEnv("RETRY_MAX_DELAY", 2*time.Second)
+	if err != nil {
+		return Config{}, err
+	}
+	if cfg.RetryMaxDelay < cfg.RetryBaseDelay {
+		return Config{}, fmt.Errorf("RETRY_MAX_DELAY must be at least RETRY_BASE_DELAY")
 	}
 
 	providers := []struct {

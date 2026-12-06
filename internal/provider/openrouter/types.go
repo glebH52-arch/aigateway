@@ -141,9 +141,11 @@ type chatChoice struct {
 }
 
 type chatResponseMessage struct {
-	Role        string           `json:"role"`
-	Content     *string          `json:"content"`
-	Annotations []chatAnnotation `json:"annotations"`
+	Role        string            `json:"role"`
+	Content     *string           `json:"content"`
+	Annotations []chatAnnotation  `json:"annotations"`
+	Refusal     *string           `json:"refusal"`
+	ToolCalls   []json.RawMessage `json:"tool_calls"`
 }
 
 type chatUsage struct {
